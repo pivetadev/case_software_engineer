@@ -1,0 +1,196 @@
+openapi: 3.0.3
+info:
+  title: Titanic Survival API
+  description: |
+    API REST para predição de sobrevivência (dataset Titanic). Infraestrutura em AWS
+    (API Gateway + Lambda + DynamoDB + S3). Todas as rotas exigem cabeçalho `x-api-key`.
+  version: 1.0.0
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+
+  schemas:
+    FeaturesArray:
+      type: array
+      minItems: 8
+      maxItems: 8
+      items:
+        type: number
+      description: |
+        Ordem fixa — alinhar ao treino: Pclass, Sex_male (0=mulher, 1=homem),
+        Age, SibSp, Parch, Fare, Embarked_Q, Embarked_S.
+
+    PassengerSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        probability_of_survival:
+          type: number
+        survived:
+          type: boolean
+        created_at:
+          type: string
+
+    PassengerDetail:
+      allOf:
+        - $ref: "#/components/schemas/PassengerSummary"
+        - type: object
+          properties:
+            features:
+              type: array
+              items:
+                type: string
+
+    ListResponse:
+      type: object
+      properties:
+        passengers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PassengerSummary"
+        count:
+          type: integer
+        next_page_key:
+          type: string
+          description: Enviar como query `last_key` na página seguinte (paginação opcional).
+
+    CreateResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        probability_of_survival:
+          type: number
+        survived:
+          type: boolean
+        created_at:
+          type: string
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        path:
+          type: string
+
+paths:
+  /sobreviventes:
+    post:
+      summary: Criar predição e persistir passageiro
+      operationId: createPrediction
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [features]
+              properties:
+                features:
+                  $ref: "#/components/schemas/FeaturesArray"
+              example:
+                features: [3, 1, 22.0, 1, 0, 7.25, 0, 1]
+      responses:
+        "201":
+          description: Predição criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResponse"
+        "400":
+          description: Payload inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+    get:
+      summary: Listar passageiros já avaliados
+      description: |
+        Paginação opcional via `limit` (padrão 20) e `last_key` (valor de `next_page_key` da resposta anterior).
+      operationId: listPredictions
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: last_key
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lista de passageiros
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListResponse"
+
+  /sobreviventes/{id}:
+    get:
+      summary: Obter probabilidade e dados do passageiro por ID
+      operationId: getPredictionById
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Registro encontrado (inclui probability_of_survival)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassengerDetail"
+        "400":
+          description: ID ausente
+        "404":
+          description: Não encontrado
+
+    delete:
+      summary: Remover passageiro pelo ID
+      operationId: deletePredictionById
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Removido com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        "400":
+          description: ID ausente
+        "404":
+          description: Não encontrado

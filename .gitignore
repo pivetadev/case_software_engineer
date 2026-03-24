@@ -1,0 +1,28 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+terraform.tfvars
+
+# Manter terraform/.terraform.lock.hcl versionado (providers fixos)
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+lambda/package/
+lambda/lambda.zip
+
+# Credenciais — NUNCA commitar
+*.pem
+*.key
+credentials
+
+# Sistema Windows
+Thumbs.db
+desktop.ini
+
+# Repositório aninhado do case (opcional)
+case_software_engineer/.git/
